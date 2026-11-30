@@ -130,6 +130,7 @@ Available background sounds: `off`, `office`, `lounge`, `crowd`, `airport`, `bus
   "display_name": "string (1-100 chars, required)",
   "slug": "string (auto-generated if omitted)",
   "description": "string",
+  "prompt": "string (optional; instructions prepended to each test case prompt)",
   "test_set_type": "DEFAULT | SCENARIO | TRANSCRIPT | WORKFLOW",
   "test_set_metadata": {},
   "parameters": {}

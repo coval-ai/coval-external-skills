@@ -87,6 +87,10 @@ coval --agent test-cases create --input-json @case.json
 {"display_name":"Clinic information checks","test_set_type":"SCENARIO"}
 ```
 
+Add an optional `"prompt"` when every case shares the same simulator
+instructions; it is prepended to each test case's prompt. Change it later with
+`PATCH /v1/test-sets/<id>`, or clear it by sending `null` or `""`.
+
 After obtaining the actual test-set ID, `case.json` is:
 
 ```json

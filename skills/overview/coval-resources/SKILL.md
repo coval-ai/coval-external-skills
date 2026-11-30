@@ -49,7 +49,8 @@ A named configuration variant of an agent for A/B testing. Config overrides are 
 ### Test Set
 A collection of test cases that define WHAT to test (scenarios, expected behaviors).
 - **ID format**: 8-char string
-- **Key fields**: `display_name`, `slug`, `description`, `test_set_type`, `parameters` (JSON template variables)
+- **Key fields**: `display_name`, `slug`, `description`, `prompt`, `test_set_type`, `parameters` (JSON template variables)
+- **Prompt**: optional instructions prepended to every test case's prompt in the simulator system prompt. Set it on create or update; pass `null` or `""` on update to clear it.
 - **Test set types**: DEFAULT, SCENARIO, TRANSCRIPT, AUDIO, IVR, SCRIPT
 - **API**: `GET/POST /v1/test-sets`, `GET/PATCH/DELETE /v1/test-sets/{test_set_id}`
 - **CLI**: `coval test-sets list|get|create|update`
