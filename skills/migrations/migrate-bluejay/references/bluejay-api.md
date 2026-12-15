@@ -8,10 +8,11 @@ https://api.getbluejay.ai
 
 ## Authentication
 
-All requests require the `X-API-Key` header:
+Use curl 8.3.0 or later with `BLUEJAY_API_KEY` configured outside chat. Keep the host fixed and redirects disabled. This example lists agents.
 
 ```bash
-curl -H "X-API-Key: <BLUEJAY_API_KEY>" "https://api.getbluejay.ai/v1/..."
+curl -q -sS --variable %BLUEJAY_API_KEY --expand-header 'X-API-Key: {{BLUEJAY_API_KEY}}' \
+  "https://api.getbluejay.ai/v1/all-agents"
 ```
 
 ## Pagination

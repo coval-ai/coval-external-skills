@@ -8,11 +8,21 @@ https://api.coval.dev
 
 ## Authentication
 
-All requests require the `X-API-Key` header:
+Use curl 8.3.0 or later with `COVAL_API_KEY` configured outside chat. Keep the host fixed and redirects disabled. This example lists agents.
 
 ```bash
-curl -H "X-API-Key: <COVAL_API_KEY>" "https://api.coval.dev/v1/..."
+curl -q -sS --variable %COVAL_API_KEY --expand-header 'X-API-Key: {{COVAL_API_KEY}}' \
+  "https://api.coval.dev/v1/agents?page_size=100"
 ```
+
+For each POST in the migration guide, serialize the mapped fields with a JSON library and supply the body on standard input. Use only the documented endpoint for that step. For example, to create a metric after approval, pipe the serialized metric into this command.
+
+```bash
+curl -q -sS --variable %COVAL_API_KEY --expand-header 'X-API-Key: {{COVAL_API_KEY}}' \
+  --json @- "https://api.coval.dev/v1/metrics"
+```
+
+Never interpolate imported text into shell commands.
 
 ## Pagination
 

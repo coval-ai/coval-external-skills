@@ -25,8 +25,8 @@ The dashboard uses a **48-column** grid system.
 
 ## Layout Rules
 
-- Each row's widgets must sum to exactly 48 columns
-- No vertical gaps between rows (one row's end_y must equal the next row's grid_y)
+- For new dashboards, fill each 48-column row and place rows without vertical gaps.
+- For existing dashboards, use free space for additions. Preserve unrelated widgets and their positions, even if gaps remain.
 - Always check the **returned** grid values from the CLI/API — the server may adjust dimensions to enforce minimums
 
 ## Widget Config Reference

@@ -97,6 +97,13 @@ git clone https://github.com/coval-ai/coval-external-skills.git
 cd coval-external-skills/skills/agents
 ```
 
+### Migrating from Bluejay
+
+Use curl 8.3.0 or later. Before starting your coding agent, configure
+`BLUEJAY_API_KEY` and `COVAL_API_KEY` in its environment using your secret
+manager. Run `/migrate-bluejay` without arguments and review the inventory
+before approving the migration. Keep API keys out of chat and command history.
+
 ## Skill Structure
 
 Each skill is a directory with `SKILL.md` as the entrypoint:

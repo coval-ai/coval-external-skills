@@ -12,7 +12,7 @@ Guidelines for composing dashboards. All layouts use the **48-column** grid syst
 - **Statistic widgets**: Only when data is sparse (< 2 runs close together). Otherwise use time series.
 - **Latency always included**: Every dashboard should show Latency somewhere.
 - **Group by theme**: Organize into meaningful sections.
-- **Improve = rebuild**: When improving an existing dashboard, delete all widgets and recreate from scratch. Don't append.
+- For existing dashboards, apply layout defaults only to approved changes. Update widgets in place and preserve other widgets.
 
 ## Visualization Selection Guide
 
