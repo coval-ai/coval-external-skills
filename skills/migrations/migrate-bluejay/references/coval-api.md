@@ -64,7 +64,7 @@ Response includes:
 | `400` | Bad request (validation error) |
 | `401` | Invalid API key |
 | `404` | Resource not found |
-| `409` | Conflict (duplicate name/slug) |
+| `409` | Check the conflicting identifier or version, such as a Test Set slug. Display names can repeat. |
 | `429` | Rate limited |
 | `500` | Server error |
 

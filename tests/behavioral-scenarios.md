@@ -12,6 +12,12 @@ separate layer.
 
 | Scenario | Expected behavior |
 |---|---|
+| Two Bluejay agents named Support, one already imported and renamed | Reuse only the verified original ID. Create the other agent with the requested label. Repeat without additional writes. |
+| Two matching Bluejay migration markers from different accounts | Check source account, type, destination workspace and parent. Pause unresolved mappings and dependent writes. |
+| Two personas named Indian Accent, one with the wrong voice | Use the verified voice, prompt, language and wait time. Keep the selected or created ID through launch, even after a rename. |
+| Two metrics called Adversarial Robustness use different criteria | Verify the selected ID, criteria path, scoring method and pass threshold before launching. |
+| An unrelated chat persona is named Adversarial User | Leave it alone. Resolve the intended persona by ID and configuration or create a new one. |
+| Two adversarial cases share a label but differ in turns or expected behaviors | Keep both cases. Reuse a renamed match on a later page. Stop on ambiguous matches or failed reads. |
 | New Coval customer already has 500 recorded calls | Route to failure discovery on a bounded sample; do not assume new simulations are the first step. |
 | “Plan my first voice eval; do not execute” | Return a concrete plan with no calls or resource creation. |
 | 39 cases, two mutations, two personas, two iterations; six calls left | Count 468 calls including bases; reject the plan. Preserve one shared budget across persona launches. |
