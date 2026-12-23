@@ -112,9 +112,20 @@ Use the [Coval API reference](references/coval-api.md) for all Coval requests. L
 * `run-templates`
 * `scheduled-runs`
 
-Build a lookup map of `display_name → ID` for each entity type. When checking for duplicates:
-- If entity exists with `bluejay_migration: true` in metadata → **skip** (already migrated)
-- If name collision with non-migrated entity → **ask user** whether to skip or rename
+Within the selected Coval workspace, map each Bluejay source account, source
+type, original ID and destination type to its Coval ID. Include the parent
+Test Set ID for cases. A simulation can produce both a Test Set and a Run
+Template. Keep their IDs separate.
+
+- Read the previous migration map and verify each destination by ID. Where the
+  API preserves migration metadata, also check `bluejay_migration` and
+  `bluejay_original_id`. Confirm the source account and type before trusting
+  older markers. Read child cases in their parent set and follow every page.
+- Reuse a single verified binding even after a rename. A different original ID
+  with the same display name is a separate resource. Keep the requested label.
+- If the original ID is missing, several targets claim it, a read fails or a
+  previous write has an unknown outcome, pause that item and its dependents.
+  Reconcile the IDs with the user before retrying. Never overwrite by name.
 
 ## Phase 1: Independent Entities (Steps 3–5)
 
@@ -458,15 +469,15 @@ Print a final summary:
 - **HTTP 429 (Rate Limited)**: Wait 5 seconds and retry. Max 3 retries per request.
 - **HTTP 400 (Bad Request)**: Summarize the invalid field without quoting sensitive values. Ask whether to correct it or skip the entity.
 - **HTTP 401/403 (Auth Error)**: Stop. Ask the user to verify the affected service's credentials and permissions outside chat.
-- **HTTP 500 (Server Error)**: Report the service and status, skip the entity, and continue.
-- **Network Error**: Retry once after 3 seconds. If still failing, stop and report what was created so far.
-
-After any failure, always show what has been successfully created so far so the user can resume.
+- For a failed read, retry once after three seconds. If it still fails, pause the affected items.
+- After a timeout, network failure or HTTP 500 during a write, reconcile the source and destination IDs before retrying. Report unresolved items and continue only with independent work.
 
 ## Idempotency Rules
 
-1. Before creating any entity, check the name lookup from Step 2
-2. If entity exists with `bluejay_migration: true` in metadata → skip silently
-3. If name collision with non-migrated entity → ask user: "A Coval <entity_type> named '<name>' already exists but wasn't from a Bluejay migration. Skip, rename, or overwrite?"
-4. All created entities get metadata: `{ "bluejay_migration": true, "bluejay_original_id": "<id>" }`
-5. Re-running the migration should produce zero new entities if nothing changed
+1. Apply the [source identity check](#step-2-check-existing-coval-state) before each write.
+2. Use migration markers only on endpoints that accept them. Keep the ID map
+   even when an endpoint drops metadata. Record returned IDs immediately and
+   use them for dependent writes. Include the map in the handoff without credentials.
+3. On a rerun, verify that each source still resolves to its recorded destination.
+   For example, two source agents called `Support` keep two different Coval IDs
+   and an unchanged rerun creates neither agent again.

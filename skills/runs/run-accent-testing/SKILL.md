@@ -4,7 +4,7 @@ description: End-to-end Coval accent testing workflow. Creates one persona per a
 argument-hint: "[agent-name-or-id] [test-set-name-or-id]"
 metadata:
   author: coval-ai
-  version: "1.0.0"
+  version: "1.0.1"
   homepage: https://docs.coval.dev/guides/testing-across-accents
   source: https://github.com/coval-ai/coval-external-skills
 ---
@@ -135,19 +135,10 @@ Recognition that works **without agent traces** (the common case — most agents
 Vapi/PSTN/Pipecat included, emit no STT spans) is **Transcription Error**: a
 Coval built-in that re-transcribes the recording with its own STT and scores word
 error rate, so it needs no traces. It is a built-in (`organization_id=NULL`) and
-can be **paged out of a plain `coval metrics list`**, so resolve it by name —
-note the metrics filter uses `=`, not the `:` personas use:
-
-```bash
-# Recognition metric that needs no traces — always attach this.
-TRANSCRIPTION_ERROR_ID=$(coval metrics list --include-builtin --page-size 100 \
-  --filter 'metric_name="Transcription Error"' --format json \
-  | jq -r '.[] | select(.metric_name == "Transcription Error") | .id' | head -1)
-
-# Browse task-outcome / responsiveness / flow metrics; reuse the agent's
-# attached metrics when they fit.
-coval metrics list --include-builtin
-```
+can be **paged out of a plain `coval metrics list`**. List candidates with
+`coval metrics list --include-builtin --filter 'metric_name="Transcription Error"' --format json`.
+Verify the built-in and its scoring behavior before recording its ID. A custom
+metric can have the same name. If the choice is unclear, confirm the ID before launch.
 
 Build `METRIC_IDS` as a comma-separated string with **Transcription Error first**,
 then the task-outcome and call-shape metric IDs you chose. **Always attach a
@@ -160,51 +151,33 @@ after confirming the agent emits STT trace spans and it actually scores.
 
 ### Step 4: Ensure The Accent Personas Exist
 
-The accent personas are not built-in, so create any that are missing. Make each
-one mirror the org's **Standard Customer** so the only variable is the accent
-voice.
+Work in the selected workspace. Use IDs from an earlier sweep when available.
+Otherwise inspect personas across all pages, using the scoped API if the CLI
+only returns the first page. Names in the pack are suggested labels. Inspect
+the configuration even if the name matches, and allow a renamed persona to
+keep its role. Ask which ID to use if several candidates fit.
 
-First resolve Standard Customer and read its behavior prompt and wait time so the
-accent personas can mirror them:
+Set `STD_ID` to the verified Standard Customer baseline. If it is missing,
+resolve or create the baseline with the user before running this step.
+Use its prompt and wait time for all six voices. The shared language `en`
+works across the pack. Using `en-US` can fail voice validation.
 
 ```bash
-STD_ID=$(coval personas list --filter 'name:"Standard Customer"' --format json \
-  | jq -r '.[] | select(.name == "Standard Customer") | .id' | head -1)
-
-STD_PROMPT=""
-STD_WAIT=""
-if [ -n "$STD_ID" ]; then
-  STD=$(coval personas get "$STD_ID" --format json)
-  STD_PROMPT=$(echo "$STD" | jq -r '.persona_prompt // ""')
-  STD_WAIT=$(echo "$STD"   | jq -r '.wait_seconds // ""')
-fi
-
-# Fallbacks if Standard Customer is missing or has no prompt/wait time.
-if [ -z "$STD_PROMPT" ] || [ "$STD_PROMPT" = "null" ]; then
-  STD_PROMPT="You are a standard customer calling in with a routine request. Speak naturally and conversationally. Answer the agent's questions, provide the information it asks for, and work toward completing your task."
-fi
-if [ -z "$STD_WAIT" ] || [ "$STD_WAIT" = "null" ]; then
-  STD_WAIT="0.5"
-fi
-
-# IMPORTANT: do NOT reuse Standard Customer's language code for the accent
-# personas. Accent voices are locale-bound and most do NOT accept en-US, so
-# `coval personas create` rejects the pair with
-# "Voice 'X' does not support language 'Y'". Supported languages per voice:
-#   vidya  en, en-IN     marshal en, en-GB    ziyu   en, en-GB
-#   cletus en, en-US     kehinde en (only)    darryl en (only)
-# The one language all six accent voices share is the base "en", so use "en" for
-# every accent persona. A single shared language keeps the accent voice the only
-# variable. (If you specifically want an accent-native locale, map each voice to
-# a code it supports above instead — but then language co-varies with accent.)
-ACCENT_LANG="en"
+set -eo pipefail
+STD=$(coval personas get "${STD_ID:?Choose the baseline by ID}" --format json)
+STD_PROMPT=$(jq -er --arg id "$STD_ID" 'select(.id == $id) | .persona_prompt | select(type == "string" and length > 0)' <<<"$STD")
+STD_WAIT=$(jq -er '.wait_seconds // 0.5' <<<"$STD")
 ```
 
-Then create each accent persona only if an exact-name match does not already
-exist (idempotent — never create duplicates):
+### Step 5: Record Persona IDs
+
+Prepare `ACCENT_PLAN` as a JSON object with one entry for each voice below.
+Use a verified persona ID for reuse or the literal `"create"` for a missing
+configuration. For example, `"vidya":"create"` creates the Indian accent
+even if an unrelated persona has the same name. Check for overrides such as
+background sound and conversation initiation before comparing runs.
 
 ```bash
-# "Persona Name|voice" — the voice is the Coval catalog name.
 ACCENTS=(
   "Indian Accent (Vidya)|vidya"
   "German Accent (Marshal)|marshal"
@@ -213,78 +186,35 @@ ACCENTS=(
   "Nigerian Accent (Kehinde)|kehinde"
   "Malaysian Accent (Darryl)|darryl"
 )
-
+jq -e --args '. as $plan | all($ARGS.positional[]; $plan[.] | type == "string" and length > 0)' \
+  "${ACCENTS[@]##*|}" <<<"${ACCENT_PLAN:?Choose an ID or create for each voice}" >/dev/null
+PERSONA_NAMES=("Standard Customer")
+PERSONA_IDS=("$STD_ID")
 for entry in "${ACCENTS[@]}"; do
   name="${entry%%|*}"
   voice="${entry##*|}"
-
-  existing=$(coval personas list --filter "name:\"$name\"" --format json \
-    | jq -r --arg n "$name" '.[] | select(.name == $n) | .id' | head -1)
-
-  if [ -n "$existing" ]; then
-    echo "exists: $name ($existing)"
-    continue
+  id=$(jq -er --arg v "$voice" '.[$v] | select(type == "string" and length > 0)' \
+    <<<"$ACCENT_PLAN")
+  if [ "$id" = create ]; then
+    id=$(coval personas create --name "$name" --voice "$voice" --language en \
+      --prompt "$STD_PROMPT" --wait-seconds "$STD_WAIT" --format json \
+      | jq -er '.id | select(type == "string" and length > 0)')
+    ACCENT_PLAN=$(jq -c --arg v "$voice" --arg id "$id" '.[$v] = $id' <<<"$ACCENT_PLAN")
+    echo "Created $voice persona $id"
   fi
-
-  echo "creating: $name (voice: $voice)"
-  coval personas create \
-    --name "$name" \
-    --voice "$voice" \
-    --language "$ACCENT_LANG" \
-    --prompt "$STD_PROMPT" \
-    --wait-seconds "$STD_WAIT" \
-    --format json
-done
-```
-
-Notes:
-
-- The `--voice` value is the lowercase Coval catalog name (`vidya`, `marshal`,
-  `ziyu`, `cletus`, `kehinde`, `darryl`), not the display label.
-- Use the **same** `--prompt`, the same `--wait-seconds`, and the shared `en`
-  language for every accent persona so the accent voice is the only thing that
-  changes between runs. Do not pass Standard Customer's `en-US` to an accent
-  voice — most accent voices reject it (see the language note above).
-- `coval personas create` does not expose `conversation_initiation` or
-  `background_sound`, so new personas take the defaults. If your Standard
-  Customer overrides either, the accent personas will differ on that secondary
-  setting — note it, or set those fields in the app for a pixel-perfect mirror.
-- Do not overwrite an existing persona. If one already exists with a different
-  voice or prompt, tell the user and let them decide — do not silently recreate.
-
-### Step 5: Resolve Persona IDs
-
-Resolve all seven persona IDs by exact-name match (Standard Customer plus the
-six accent personas) into ordered arrays the launch step reuses. Keep Standard
-Customer first so it is the baseline column in the report:
-
-```bash
-# Canonical persona order — Standard Customer first (baseline).
-PERSONA_NAMES=(
-  "Standard Customer"
-  "Indian Accent (Vidya)"
-  "German Accent (Marshal)"
-  "Chinese Accent (Ziyu)"
-  "US Southern Accent (Cletus)"
-  "Nigerian Accent (Kehinde)"
-  "Malaysian Accent (Darryl)"
-)
-
-PERSONA_IDS=()
-for name in "${PERSONA_NAMES[@]}"; do
-  id=$(coval personas list --filter "name:\"$name\"" --format json \
-    | jq -r --arg n "$name" '.[] | select(.name == $n) | .id' | head -1)
-  if [ -z "$id" ]; then
-    echo "MISSING persona: $name — resolve Step 4 before launching" >&2
-    exit 1
-  fi
+  coval personas get "$id" --format json \
+    | jq -e --arg id "$id" --arg v "$voice" --arg prompt "$STD_PROMPT" --argjson wait "$STD_WAIT" \
+      '.id == $id and .voice_name == $v and .language_code == "en"
+       and .persona_prompt == $prompt and .wait_seconds == $wait' >/dev/null
+  PERSONA_NAMES+=("$name")
   PERSONA_IDS+=("$id")
-  echo "$id  $name"
 done
+printf '%s\n' "${PERSONA_IDS[@]}" | jq -Rse 'split("\n") | map(select(length > 0)) | unique | length == 7' >/dev/null
 ```
 
-If any persona is still missing after Step 4, the loop stops — fix it before
-launching. Do not skip an accent.
+Keep the updated plan and baseline ID for retries. Stop on a failed read,
+configuration mismatch or uncertain create. Reconcile the affected ID before
+continuing. Launch only after confirming seven distinct IDs in baseline-first order.
 
 ### Step 6: Launch The Runs
 
@@ -522,8 +452,7 @@ https://app.coval.dev/<org>/reports/<id> — created via `POST /v1/reports` (`co
   lean on Transcription Error — never present an unscored metric as a result.
 - Always hand the user the Step 8 persona-comparison table. A bare report-builder
   URL is not the comparison they asked for; the grouped view is a manual UI step.
-- Create accent personas only when an exact-name match is missing. Never create
-  duplicates, and never silently overwrite an existing persona.
+- Reuse verified persona IDs across retries. Never pick or overwrite a persona by name.
 - Keep `--concurrency` low and expect queueing — these are lower-concurrency
   voices. Slow completion is expected, not a failure.
 - Do not change the agent's configuration mid-sweep. If you must, launch a fresh
